@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="robots" content="noindex"><title>동물농장 골든벨 연습</title>
-<meta name="claude:search" content="조지 오웰의 동물농장을 읽은 학생이 독서 골든벨을 준비하는 50문항 단답형 연습 시험(CBT). 보기 없이 답을 직접 쓴다. 한 문제라도 틀리면 끝나는 골든벨 방식, 20문항 시험(16문항 이상 통과, 못 하면 5분 대기하며 오답 풀이), 시험의 누적 정답 수로 겨루는 둘이 대결, 50문항을 무작위로 푸는 연습이 있다.">
+<meta name="claude:search" content="조지 오웰의 동물농장을 읽은 학생이 독서 골든벨을 준비하는 50문항 단답형 연습 시험(CBT). 보기 없이 답을 직접 쓴다. 한 문제라도 틀리면 끝나는 골든벨 방식, 20문항 시험(50문항이 20문제씩 계속 돌아간다), 시험의 누적 정답 수로 겨루는 둘이 대결, 50문항을 무작위로 푸는 연습이 있다.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light}
@@ -43,7 +43,7 @@ const 범위=문항.filter(q=>q.p).map(q=>q.n); // 출제 범위: 예상문제�
 const deck=()=>mix(범위);
 // 20문항 시험: 50문항을 섞어 두고 차례로 내준다. 다 나올 때까지 같은 문제가 다시 나오지 않는다
 const deal=k=>{let d=S.deck||[];if(d.length<k)d=[...d,...deck().filter(n=>!d.includes(n))];S.deck=d.slice(k);return d.slice(0,k)};
-const PASS=16,WAIT=5*60*1000,SEC=20; // 20문항 시험: 통과 문항 수, 탈락 뒤 대기 시간(밀리초), 문제당 시간(초)
+const PASS=16,SEC=20; // 20문항 시험: 통과 문항 수, 문제당 시간(초). 대기 시간은 없다
 const HARD={bell:1,all:1,wrong:1}; // 비밀번호로 잠근 메뉴
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 let S={wrong:[],best:0,timer:true,run:null,lock:null,sum:0,out:[],key:'',tok:'',open:false,miss:{}},tick=null;
@@ -61,22 +61,18 @@ async function post(){
  if(!SHEET||!S.key)return true;let ok=false;
  try{do{const x=S.out[0],j=await call(x||{});
   if(x)S.out=S.out.filter(y=>y.id!==x.id);S.sum=j.total;
-  // 대기 시간은 기기 시계가 아니라 시트가 알려 준 만큼 따른다
-  if(!S.out.length&&S.run?.m!=='mock'){if(S.lock)S.lock.until=Date.now()+j.wait;else if(j.wait>0){S.lock={until:Date.now()+j.wait,log:[]};S.run=null;setTimeout(boot)}}
   save();ok=true}while(S.out.length)}catch(e){ok=false}
  const a=document.getElementById('sum'),b=document.getElementById('net');if(a)a.textContent=total();
  if(b)b.textContent=ok||!S.out.length?'':'기록을 아직 보내지 못했습니다. 이 화면을 켜 두면 다시 보냅니다.';
  fails=ok?0:fails+1;if(S.out.length)setTimeout(send,fails<20?15000:60000);return ok;
 }
 addEventListener('online',()=>{fails=0;send()});
-const locked=()=>S.lock&&Date.now()<S.lock.until;
 document.documentElement.dataset.me=ME;
 function home(){
- if(locked())return wait();S.lock=null;
  clearInterval(tick);S.run=null;save();
  app.innerHTML=`<h1>${ME===2?'동물농장 퀴즈':'동물농장 골든벨 연습'}</h1>
 <p>조지 오웰 『동물농장』 예상문제 ${범위.length}문항. 보기 없이 낱말로 답을 씁니다. 이름은 예상문제지나 책에 나온 표기대로 써야 정답입니다. 바로 채점하고 해설을 보여 줍니다.</p>
-<div class="pick"><button class="main" data-go="mock">20문항 시험<small>${PASS}문항 이상 맞히면 통과. 못 하면 5분 동안 오답 풀이를 보며 대기. 문제당 ${SEC}초, 누적 정답에 더해짐</small></button>
+<div class="pick"><button class="main" data-go="mock">20문항 시험<small>${범위.length}문항이 섞여서 20문제씩 계속 돌아갑니다. 대기 없음. 문제당 ${SEC}초, 누적 정답에 더해짐</small></button>
 <button data-go="see" ${Object.keys(S.miss).length?'':'disabled'}>오답 확인<small>${Object.keys(S.miss).length?'틀린 문제 '+Object.keys(S.miss).length+'개의 정답, 풀이, 틀린 횟수':'틀린 문제가 여기에 모입니다'}</small></button>
 <button class="main" data-go="bell">골든벨 도전<small>${pwd()}한 문제라도 틀리면 끝. ${범위.length}문항, 매번 무작위 순서${S.best?`. 최고 ${S.best}문제`:''}</small></button>
 <button class="main" data-go="all">전체 ${범위.length}문항<small>${pwd()}무작위 순서${S.rest?.length?`. ${S.rest.length}문항 남음, 이어서 풀기`:''}</small></button>
@@ -110,16 +106,14 @@ async function permit(){
   try{j=await call({start:S.tok})}catch(e){return note('인터넷 연결을 확인해 주세요. 연결되어야 시험을 볼 수 있습니다.')}
   if(j.go){const t=S.tok;S.tok='';return t}
   if(j.used){S.tok='';continue}
-  if(j.wait>0){S.lock={until:Date.now()+j.wait,log:S.lock?.log||[]};save();return wait()}
-  if(j.busy)return note('끝내지 않은 시험이 있습니다. 시험을 보던 창에서 이어서 풀어 주세요. 그 창이 없으면 '+Math.ceil(j.busy/60000)+'분 뒤 0점으로 기록되고, 그때부터 5분을 기다려야 합니다.');
+  if(j.busy)return note('끝내지 않은 시험이 있습니다. 시험을 보던 창에서 이어서 풀어 주세요. 그 창이 없으면 '+Math.ceil(j.busy/60000)+'분 뒤 0점으로 기록되고 다시 시작할 수 있습니다.');
  }
 }
 async function start(m){
  if(m==='see')return see();
  if(HARD[m]&&SHEET&&!S.open)return askPw(m);
  let id=newId();
- if(m==='mock'&&SHEET){if(starting)return;starting=true;try{id=await permit()}finally{starting=false}if(!id)return;S.lock=null}
- if(locked())return wait();S.lock=null;
+ if(m==='mock'&&SHEET){if(starting)return;starting=true;try{id=await permit()}finally{starting=false}if(!id)return}
  let ids=[];
  if(m==='bell')ids=deck();
  else if(m==='mock')ids=deal(20);
@@ -174,27 +168,15 @@ function next(){const r=S.run,d=r.log[r.i];
  if(r.i===r.ids.length-1||(r.m==='bell'&&!d.ok))return result();
  r.i++;r.draft='';r.end=Date.now()+(r.m==='mock'?SEC:30)*1000;ask();scrollTo(0,0)}
 const list=bad=>`<ol>${bad.map(x=>{const q=by(x.n);return `<li><p><b>${esc(q.q)}</b></p><p class="bad">내 답: ${esc(x.a||'없음')}${spell(q,x.a)?' (표기가 책과 다름)':''}${x.out?' (화면을 벗어남)':''}</p><p class="bad">틀린 횟수: ${S.miss[x.n]||1}번</p><p class="good">정답: <b>${esc(q.a[0])}</b></p><p>풀이: ${esc(q.e)}</p></li>`}).join('')}</ol>`;
-function wait(){
- clearInterval(tick);const k=S.lock,bad=k.log.filter(x=>!x.ok);
- app.innerHTML=`<h1>통과하지 못했습니다</h1><p>${k.log.length?`${k.log.length}문항 중 ${k.log.length-bad.length}문항을 맞혔습니다. ${PASS}문항부터 통과입니다.`:'다른 기기나 브라우저에서 본 시험의 대기 시간입니다. 풀이는 그곳에서 볼 수 있습니다.'}</p>
-${sumBox()}<div class="wall"><p class="meta" id="left">다시 도전할 때까지 남은 시간</p><div class="score" id="count" role="timer"></div>${bad.length?`<h2>틀린 문제 ${bad.length}개의 정답과 풀이</h2>${list(bad)}`:''}</div>
-<div class="row"><button class="main" data-go="mock" id="again" disabled>새 문제로 다시 도전</button><button data-act="home" id="back" disabled>처음으로</button></div>`;scrollTo(0,0);
- const show=()=>{const t=Math.max(0,Math.ceil((k.until-Date.now())/1000));
-  document.getElementById('count').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
-  if(!t){clearInterval(tick);document.getElementById('left').textContent='대기가 끝났습니다. 다시 도전하세요';again.disabled=back.disabled=false}};
- const again=document.getElementById('again'),back=document.getElementById('back');
- tick=setInterval(show,500);show();
-}
 function result(){
  clearInterval(tick);const r=S.run,L=r.log.filter(Boolean),ok=L.filter(x=>x.ok).length,bad=L.filter(x=>!x.ok);S.run=null;document.documentElement.classList.remove('exam');
  if(r.m==='mock'){S.out.push({id:r.id,ok,away:r.away||0,alt:L.filter(x=>!x.out&&spell(by(x.n),x.a)).length,bad:bad.map(x=>by(x.n).a[0]+(x.out?' (화면 이탈)':x.a?' (쓴 답: '+x.a.slice(0,30)+')':' (빈칸)')).join(', ')});setTimeout(send)}
- if(r.m==='mock'&&ok<PASS){S.lock={until:Date.now()+WAIT,log:L};save();return wait()}
  save();
  const bell=r.m==='bell',won=bell&&ok===r.ids.length;
- app.innerHTML=`<h1>${won?'골든벨을 울렸습니다':bell?ok+'문제를 통과했습니다':r.m==='mock'?'통과했습니다':'결과'}</h1>
+ app.innerHTML=`<h1>${won?'골든벨을 울렸습니다':bell?ok+'문제를 통과했습니다':r.m==='mock'?(ok<PASS?'통과하지 못했습니다':'통과했습니다'):'결과'}</h1>
 ${r.m==='mock'?sumBox():''}<div class="wall">${bell?'':`<div class="score">${ok}<span style="font-size:28px"> / ${L.length}</span></div>`}
 ${bad.length?`<h2>틀린 문제의 정답과 풀이</h2>${list(bad)}`:`<p>${L.length?'틀린 문제가 없습니다.':'푼 문제가 없습니다.'}</p>`}</div>
-<div class="row"><button class="main" data-go="${r.m}">한 번 더</button>${S.wrong.length?'<button data-go="wrong">오답 다시 풀기</button>':''}<button data-act="home">처음으로</button></div>`;scrollTo(0,0);
+<div class="row"><button class="main" data-go="${r.m}">${r.m==='mock'?'다음 20문제 계속':'한 번 더'}</button>${S.wrong.length?'<button data-go="wrong">오답 다시 풀기</button>':''}<button data-act="home">처음으로</button></div>`;scrollTo(0,0);
 }
 app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.go)start(b.dataset.go);else if(b.dataset.act==='next')next();else if(b.dataset.act==='home')home();
@@ -209,7 +191,7 @@ const boot=()=>{const h=location.hash.slice(1);
  for(const n of S.wrong)S.miss[n]=S.miss[n]||1;if(h&&h!==S.key){if(S.key){S.sum=0;S.out=[];S.run=null;S.lock=null;S.tok='';S.open=false}S.key=h;save()}
  if(SHEET&&!S.key){app.innerHTML='<h1>링크를 다시 확인해 주세요</h1><p>선생님께 받은 주소 전체로 열어야 합니다.</p>';return}
  if(SHEET&&HARD[S.run?.m]&&!S.open)S.run=null;if(S.run?.m==='mock'&&!S.run.id)S.run=null;
-setTimeout(send);if(locked())return wait();const r=S.run;r&&r.ids?.every(n=>by(n))?ask():home()};
+S.lock=null;setTimeout(send);const r=S.run;r&&r.ids?.every(n=>by(n))?ask():home()};
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({S}));
 const go=d=>{if(d?.S)S=d.S;boot()};
 const run=()=>hot?.ready?hot.ready(go):go(hot?.data);
